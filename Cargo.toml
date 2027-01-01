@@ -1,9 +1,9 @@
 [package]
-name = "parsa-asr"
+name = "itzparsa-asr"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Parsa ASR — offline Persian & English voice-to-text dictation for Windows, powered by TinyASR"
+description = "iTzParsa ASR — offline Persian & English voice-to-text dictation for Windows, powered by TinyASR"
 authors = ["Parsa Aghabik Zadeh <https://iparsa.in>"]
 homepage = "https://iparsa.in"
 repository = "https://github.com/ParsaAghabeikzadeh/Parsa-ASR"
