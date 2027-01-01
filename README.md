@@ -42,12 +42,8 @@ cargo build --release
 
 ## سازنده
 
-**پارسا آقابیک زاده — Parsa Aghabik Zadeh**
-مهندس شبکه و مشاور فناوری اطلاعات (Switching & Routing, Wireless, Security,
-Reporting & Dashboards) — CCNP · CCNA Security · MTCNA · MTCRE
-
-- وب‌سایت: https://iparsa.in
-- لینکدین: https://www.linkedin.com/in/parsaagbz/
+**پارسا آقابیک زاده — Parsa Aghabik Zadeh**، مهندس شبکه و مشاور فناوری اطلاعات.
+[iparsa.in](https://iparsa.in) · [لینکدین](https://www.linkedin.com/in/parsaagbz/)
 
 ## اعتبار و لایسنس
 
