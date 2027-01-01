@@ -26,7 +26,7 @@ fn cache_dir() -> PathBuf {
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("iTzParsaASR").join("models")
+    base.join("ParsaASR").join("models")
 }
 
 fn resolve<'a>(entries: &'a [Entry], code: &str) -> Option<&'a Entry> {

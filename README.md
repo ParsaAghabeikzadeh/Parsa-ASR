@@ -1,4 +1,4 @@
-# iTzParsa ASR — تبدیل گفتار به متن آفلاین
+# Parsa ASR — تبدیل گفتار به متن آفلاین
 
 سلام! من **پارسا آقابیک زاده**‌ام، مهندس شبکه و مشاور فناوری اطلاعات.
 این ابزار رو برای خودم و همکارام ساختم تا هر جا که دارن تایپ می‌کنن،
@@ -13,7 +13,7 @@
 
 ## نصب و اجرا (ویندوز)
 
-1. فایل `itzparsa-asr.exe` رو از بخش Releases دانلود کن.
+1. فایل `parsa-asr.exe` رو از بخش Releases دانلود کن.
 2. اجراش کن. بار اول مدل فارسی خودش دانلود می‌شه (حدود ۳۵ مگ).
 3. هر جا خواستی متن بنویسی کلیک کن، بعد **Ctrl+Alt+D** رو بزن و حرف بزن.
 4. دوباره **Ctrl+Alt+D** رو بزن؛ متن تشخیص‌داده‌شده همون‌جا پیست می‌شه.
@@ -21,13 +21,13 @@
 برای انگلیسی:
 
 ```powershell
-itzparsa-asr.exe --lang en
+parsa-asr.exe --lang en
 ```
 
 تبدیل یک فایل صوتی WAV به متن:
 
 ```powershell
-itzparsa-asr.exe voice.wav fa
+parsa-asr.exe voice.wav fa
 ```
 
 ## ساخت از سورس
@@ -35,7 +35,7 @@ itzparsa-asr.exe voice.wav fa
 ```powershell
 # Rust لازم است: https://rustup.rs
 cargo build --release
-# خروجی: target\release\itzparsa-asr.exe
+# خروجی: target\release\parsa-asr.exe
 ```
 
 ## سازنده
