@@ -11,6 +11,8 @@
 - موتور تشخیص گفتار: [TinyASR](https://github.com/dkaraush/tinyasr) تلگرام،
   مدل سبک INT4 (حدود ۳۵ مگابایت برای هر زبان)
 
+نسخه‌های مک و اندروید هم به‌زودی اضافه می‌شن.
+
 ## نصب و اجرا (ویندوز)
 
 1. فایل `itzparsa-asr.exe` رو از بخش Releases دانلود کن.
@@ -35,7 +37,7 @@ itzparsa-asr.exe voice.wav fa
 ```powershell
 # Rust لازم است: https://rustup.rs
 cargo build --release
-# خروجی: target\release\itzparsa-asr.exe
+# خروجی: target\\release\\itzparsa-asr.exe
 ```
 
 ## سازنده
