@@ -2,7 +2,7 @@
 
 ## TinyASR
 
-Parsa ASR uses the TinyASR speech-recognition library and its quantized
+iTzParsa ASR uses the TinyASR speech-recognition library and its quantized
 models (including Silero VAD and tinypar helper models as distributed with
 TinyASR):
 

@@ -1,4 +1,4 @@
-//! Parsa ASR — offline Persian & English dictation for Windows.
+//! iTzParsa ASR — offline Persian & English dictation for Windows.
 //!
 //! Created by Parsa Aghabik Zadeh (پارسا آقابیک زاده), network engineer /
 //! IT consultant — https://iparsa.in
@@ -7,10 +7,10 @@
 //! https://github.com/dkaraush/tinyasr — see NOTICE.md.
 //!
 //! Usage:
-//!   parsa-asr                 dictation mode: Ctrl+Alt+D toggles recording,
+//!   itzparsa-asr                 dictation mode: Ctrl+Alt+D toggles recording,
 //!                             recognized text is pasted at the cursor
-//!   parsa-asr --lang en       dictation in English (default: fa)
-//!   parsa-asr file.wav [fa]   transcribe a WAV file to stdout
+//!   itzparsa-asr --lang en       dictation in English (default: fa)
+//!   itzparsa-asr file.wav [fa]   transcribe a WAV file to stdout
 
 mod models;
 mod paste;
@@ -102,7 +102,7 @@ fn transcribe_wav(path: &PathBuf, lang: &str) -> Result<String, String> {
 }
 
 fn dictation(lang: &str) -> Result<(), String> {
-    println!("Parsa ASR — loading {lang} model (first run downloads it)…");
+    println!("iTzParsa ASR — loading {lang} model (first run downloads it)…");
     let models = load_models(lang)?;
     println!("Ready. Press Ctrl+Alt+D to start/stop dictation. Ctrl+C to quit.");
 
