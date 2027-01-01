@@ -91,7 +91,7 @@ pub fn start_streaming() -> Result<(Recording, std::sync::mpsc::Receiver<Vec<f32
     let sink = Arc::clone(&buf);
     let pending = Arc::new(Mutex::new(Vec::<f32>::new()));
     let pend = Arc::clone(&pending);
-    let chunk_native = (sample_rate as usize / 4) * channels; // ~0.25 s
+    let chunk_native = (sample_rate as usize / 10) * channels; // ~0.1 s, lower latency
     let stream = device
         .build_input_stream(
             &config.into(),

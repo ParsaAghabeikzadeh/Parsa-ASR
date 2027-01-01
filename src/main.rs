@@ -213,7 +213,7 @@ impl Engine {
     ) -> Result<(String, &'static str), String> {
         use std::sync::atomic::Ordering;
         let mut buffered: Vec<f32> = Vec::new();
-        while buffered.len() < 25_600 && !stop.load(Ordering::Relaxed) {
+        while buffered.len() < 12_000 && !stop.load(Ordering::Relaxed) {
             match rx.recv_timeout(std::time::Duration::from_millis(200)) {
                 Ok(chunk) => buffered.extend(chunk),
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
@@ -273,7 +273,7 @@ impl Engine {
         let ev = session.push(&probe);
         handle(ev, &mut full, &mut on_commit, &mut on_partial);
         loop {
-            match rx.recv_timeout(std::time::Duration::from_millis(150)) {
+            match rx.recv_timeout(std::time::Duration::from_millis(60)) {
                 Ok(mut chunk) => {
                     normalize(&mut chunk);
                     let ev = session.push(&chunk);

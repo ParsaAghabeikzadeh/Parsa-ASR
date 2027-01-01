@@ -19,6 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 const WM_TRAY: u32 = WM_APP + 1;
 const WM_READY: u32 = WM_APP + 2;
 const WM_RESULT: u32 = WM_APP + 3;
+const TIMER_FG: usize = 7;
 const ID_BUTTON: i32 = 101;
 const ID_STATUS: i32 = 102;
 const ID_TEXT: i32 = 103;
@@ -77,11 +78,11 @@ unsafe fn refresh(hwnd: HWND) {
     set_text(hwnd, ID_STATUS, &status);
     set_text(hwnd, ID_TEXT, &result);
     let label = if recording {
-        "⏹ پایان ضبط و تبدیل"
+        "پایان ضبط"
     } else if !ready {
-        "⏳ صبر کن…"
+        "در حال آماده‌سازی…"
     } else {
-        "🎙 شروع ضبط (Ctrl+Alt+D)"
+        "شروع ضبط  •  Ctrl+Alt+D"
     };
     set_text(hwnd, ID_BUTTON, label);
     if let Ok(btn) = GetDlgItem(hwnd, ID_BUTTON) {
@@ -100,7 +101,7 @@ unsafe fn toggle(hwnd: HWND) {
         let rec = state().lock().unwrap().recording.take();
         drop(rec);
         state().lock().unwrap().stop.store(true, Ordering::Relaxed);
-        state().lock().unwrap().status = "⏳ پایان ضبط، دارم تمومش می‌کنم…".into();
+        state().lock().unwrap().status = "در حال تبدیل…".into();
         refresh(hwnd);
         return;
     }
@@ -116,9 +117,16 @@ unsafe fn toggle(hwnd: HWND) {
                 s.stop = Arc::clone(&stop);
                 s.busy = true;
                 s.result = String::new();
-                s.status = "🔴 در حال ضبط… حرف بزن، متن همزمان نوشته می‌شه".into();
+                s.status = "● در حال ضبط — حرف بزن".into();
             }
+            set_text(hwnd, ID_TEXT, "");
             refresh(hwnd);
+            // Hide ourselves so typing lands in the previously focused app.
+            let prev = state().lock().unwrap().prev_fg;
+            let _ = ShowWindow(hwnd, SW_HIDE);
+            if prev != 0 {
+                let _ = SetForegroundWindow(HWND(prev as *mut _));
+            }
             let hwnd_isize = hwnd.0 as isize;
             std::thread::spawn(move || {
                 let mut first = true;
@@ -137,7 +145,7 @@ unsafe fn toggle(hwnd: HWND) {
                             let prev_hwnd = HWND(prev as *mut _);
                             if !prev_hwnd.0.is_null() && GetForegroundWindow() != prev_hwnd {
                                 let _ = SetForegroundWindow(prev_hwnd);
-                                std::thread::sleep(std::time::Duration::from_millis(120));
+                                std::thread::sleep(std::time::Duration::from_millis(40));
                             }
                         }
                         let text = if first { seg.to_string() } else { format!(" {seg}") };
@@ -148,7 +156,7 @@ unsafe fn toggle(hwnd: HWND) {
                         }
                     },
                     |partial| {
-                        state().lock().unwrap().status = format!("🎙 {partial}");
+                        state().lock().unwrap().status = format!("● {partial}");
                         unsafe {
                             let _ = PostMessageW(HWND(hwnd_isize as *mut _), WM_RESULT, WPARAM(0), LPARAM(0));
                         }
@@ -161,19 +169,20 @@ unsafe fn toggle(hwnd: HWND) {
                         Ok((full, code)) => {
                             if !full.is_empty() { s.result = full; }
                             let name = if code == "en" { "English" } else { "فارسی" };
-                            s.status = format!("✅ آماده‌ست — {name} • Ctrl+Alt+D برای ضبط بعدی");
+                            s.status = format!("آماده — {name}");
                         }
-                        Err(e) => s.status = format!("⚠️ خطا: {e}"),
+                        Err(e) => s.status = format!("خطا: {e}"),
                     }
                 }
                 unsafe {
+                    let _ = ShowWindow(HWND(hwnd_isize as *mut _), SW_SHOWNOACTIVATE);
                     let _ = PostMessageW(HWND(hwnd_isize as *mut _), WM_RESULT, WPARAM(0), LPARAM(0));
                 }
             });
         }
         Err(e) => {
             state().lock().unwrap().status =
-                format!("⚠️ میکروفون باز نشد: {e} — دسترسی میکروفون رو چک کن");
+                format!("میکروفون باز نشد: {e}");
             refresh(hwnd);
         }
     }
@@ -217,27 +226,29 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 SendMessageW(c, WM_SETFONT, WPARAM(font.0 as usize), LPARAM(1));
                 c
             };
-            mk(w!("STATIC"), "iTzParsa ASR — حرف بزن، خودش تایپ می‌کنه", WINDOW_STYLE(0), 16, 12, 400, 24, 0);
-            mk(w!("STATIC"), "", WINDOW_STYLE(0), 16, 44, 400, 24, ID_STATUS);
+            mk(w!("STATIC"), "", WINDOW_STYLE(0), 14, 10, 312, 22, ID_STATUS);
             mk(
                 w!("EDIT"),
                 "",
                 WINDOW_STYLE(ES_MULTILINE as u32 | ES_READONLY as u32 | WS_VSCROLL.0 | WS_BORDER.0),
-                16, 76, 400, 110, ID_TEXT,
+                14, 38, 312, 64, ID_TEXT,
             );
-            mk(w!("BUTTON"), "⏳ صبر کن…", WINDOW_STYLE(BS_DEFPUSHBUTTON as u32), 16, 198, 400, 44, ID_BUTTON);
-            mk(
-                w!("STATIC"),
-                "فارسی یا انگلیسی، خودش تشخیص می‌ده • بستن پنجره = رفتن کنار ساعت",
-                WINDOW_STYLE(0), 16, 252, 400, 24, 0,
-            );
+            mk(w!("BUTTON"), "در حال آماده‌سازی…", WINDOW_STYLE(BS_DEFPUSHBUTTON as u32), 14, 110, 312, 40, ID_BUTTON);
             let _ = RegisterHotKey(hwnd, 1, MOD_CONTROL | MOD_ALT, 0x44);
+            let _ = SetTimer(hwnd, TIMER_FG, 250, None);
             tray(hwnd, true);
             refresh(hwnd);
             LRESULT(0)
         }
         WM_COMMAND if wp.0 & 0xffff == ID_BUTTON as usize => {
             toggle(hwnd);
+            LRESULT(0)
+        }
+        WM_TIMER => {
+            let fg = GetForegroundWindow();
+            if fg != hwnd && !fg.0.is_null() && state().lock().unwrap().recording.is_none() {
+                state().lock().unwrap().prev_fg = fg.0 as isize;
+            }
             LRESULT(0)
         }
         WM_HOTKEY => {
@@ -316,7 +327,7 @@ pub fn run(lang: Lang) -> Result<(), String> {
             class,
             w!("iTzParsa ASR"),
             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-            CW_USEDEFAULT, CW_USEDEFAULT, 448, 330,
+            CW_USEDEFAULT, CW_USEDEFAULT, 356, 196,
             HWND::default(), HMENU::default(), instance, None,
         )
         .map_err(|e| e.to_string())?;
@@ -329,11 +340,11 @@ pub fn run(lang: Lang) -> Result<(), String> {
                 Ok(engine) => {
                     let mut s = state().lock().unwrap();
                     s.engine = Some(Arc::new(engine));
-                    s.status = "✅ آماده‌ست — Ctrl+Alt+D رو بزن و حرف بزن".into();
+                    s.status = "آماده — Ctrl+Alt+D رو بزن و حرف بزن".into();
                 }
                 Err(e) => {
                     state().lock().unwrap().status =
-                        format!("⚠️ مدل لود نشد: {e} — اینترنت رو چک کن و دوباره اجرا کن");
+                        format!("مدل لود نشد: {e}");
                 }
             }
             let _ = PostMessageW(HWND(hwnd_isize as *mut _), WM_READY, WPARAM(0), LPARAM(0));
