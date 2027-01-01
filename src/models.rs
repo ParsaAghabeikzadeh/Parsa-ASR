@@ -55,7 +55,7 @@ fn download_gz(url: &str, dest: &PathBuf) -> Result<(), String> {
 pub fn ensure(lang: &str) -> Result<Paths, String> {
     let dir = cache_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let asr = dir.join(format!("{lang}.tzf"));
+    let asr = if lang == "tinylid" { dir.join("tinylid.bin") } else { dir.join(format!("{lang}.tzf")) };
     let vad = dir.join("silero_vad.onnx");
     let para = dir.join("tinypar.tpar");
     if asr.exists() && vad.exists() && para.exists() {
