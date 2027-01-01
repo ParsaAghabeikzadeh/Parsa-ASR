@@ -3,14 +3,14 @@
 //! (Persian rendered by Windows itself) and pasted at the cursor of
 //! the window that had focus before dictation.
 
-use crate::{normalize, paste, record, Engine, Lang};
+use crate::{paste, record, Engine, Lang};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{CreateFontW, HFONT};
+use windows::Win32::Graphics::Gdi::{CreateFontW, COLOR_WINDOW, HFONT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_ALT, MOD_CONTROL};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, RegisterHotKey, MOD_ALT, MOD_CONTROL};
 use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
 };
@@ -25,10 +25,13 @@ const ID_TEXT: i32 = 103;
 const ID_MENU_SHOW: usize = 201;
 const ID_MENU_EXIT: usize = 202;
 
+struct SendRec(record::Recording);
+unsafe impl Send for SendRec {}
+
 struct State {
     engine: Option<Arc<Engine>>,
     stop: Arc<AtomicBool>,
-    recording: Option<record::Recording>,
+    recording: Option<SendRec>,
     busy: bool,
     prev_fg: isize,
     result: String,
@@ -55,7 +58,7 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 unsafe fn set_text(hwnd: HWND, id: i32, text: &str) {
-    if let Ok(ctrl) = GetDlgItem(Some(hwnd), id) {
+    if let Ok(ctrl) = GetDlgItem(hwnd, id) {
         let _ = SetWindowTextW(ctrl, PCWSTR(wide(text).as_ptr()));
     }
 }
@@ -81,7 +84,7 @@ unsafe fn refresh(hwnd: HWND) {
         "🎙 شروع ضبط (Ctrl+Alt+D)"
     };
     set_text(hwnd, ID_BUTTON, label);
-    if let Ok(btn) = GetDlgItem(Some(hwnd), ID_BUTTON) {
+    if let Ok(btn) = GetDlgItem(hwnd, ID_BUTTON) {
         let _ = EnableWindow(btn, ready && (!busy || recording));
     }
 }
@@ -109,7 +112,7 @@ unsafe fn toggle(hwnd: HWND) {
             let stop = Arc::new(AtomicBool::new(false));
             {
                 let mut s = state().lock().unwrap();
-                s.recording = Some(rec);
+                s.recording = Some(SendRec(rec));
                 s.stop = Arc::clone(&stop);
                 s.busy = true;
                 s.result = String::new();
@@ -141,13 +144,13 @@ unsafe fn toggle(hwnd: HWND) {
                         first = false;
                         let _ = paste::paste_at_cursor(&text);
                         unsafe {
-                            let _ = PostMessageW(Some(HWND(hwnd_isize as *mut _)), WM_RESULT, WPARAM(0), LPARAM(0));
+                            let _ = PostMessageW(HWND(hwnd_isize as *mut _), WM_RESULT, WPARAM(0), LPARAM(0));
                         }
                     },
                     |partial| {
                         state().lock().unwrap().status = format!("🎙 {partial}");
                         unsafe {
-                            let _ = PostMessageW(Some(HWND(hwnd_isize as *mut _)), WM_RESULT, WPARAM(0), LPARAM(0));
+                            let _ = PostMessageW(HWND(hwnd_isize as *mut _), WM_RESULT, WPARAM(0), LPARAM(0));
                         }
                     },
                 );
@@ -164,7 +167,7 @@ unsafe fn toggle(hwnd: HWND) {
                     }
                 }
                 unsafe {
-                    let _ = PostMessageW(Some(HWND(hwnd_isize as *mut _)), WM_RESULT, WPARAM(0), LPARAM(0));
+                    let _ = PostMessageW(HWND(hwnd_isize as *mut _), WM_RESULT, WPARAM(0), LPARAM(0));
                 }
             });
         }
@@ -205,13 +208,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     PCWSTR(wide(text).as_ptr()),
                     style | WS_CHILD | WS_VISIBLE,
                     x, y, wdt, hgt,
-                    Some(hwnd),
-                    Some(windows::Win32::UI::WindowsAndMessaging::HMENU(id as *mut _)),
+                    hwnd,
+                    windows::Win32::UI::WindowsAndMessaging::HMENU(id as *mut _),
                     None,
                     None,
                 )
                 .unwrap_or_default();
-                SendMessageW(c, WM_SETFONT, Some(WPARAM(font.0 as usize)), Some(LPARAM(1)));
+                SendMessageW(c, WM_SETFONT, WPARAM(font.0 as usize), LPARAM(1));
                 c
             };
             mk(w!("STATIC"), "iTzParsa ASR — حرف بزن، خودش تایپ می‌کنه", WINDOW_STYLE(0), 16, 12, 400, 24, 0);
@@ -228,7 +231,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 "فارسی یا انگلیسی، خودش تشخیص می‌ده • بستن پنجره = رفتن کنار ساعت",
                 WINDOW_STYLE(0), 16, 252, 400, 24, 0,
             );
-            let _ = RegisterHotKey(Some(hwnd), 1, MOD_CONTROL | MOD_ALT, 0x44);
+            let _ = RegisterHotKey(hwnd, 1, MOD_CONTROL | MOD_ALT, 0x44);
             tray(hwnd, true);
             refresh(hwnd);
             LRESULT(0)
@@ -261,7 +264,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     let cmd = TrackPopupMenu(
                         menu,
                         TPM_RETURNCMD | TPM_RIGHTBUTTON,
-                        pt.x, pt.y, Some(0), hwnd, None,
+                        pt.x, pt.y, 0, hwnd, None,
                     );
                     let _ = DestroyMenu(menu);
                     match cmd.0 as usize {
@@ -314,11 +317,10 @@ pub fn run(lang: Lang) -> Result<(), String> {
             w!("iTzParsa ASR"),
             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
             CW_USEDEFAULT, CW_USEDEFAULT, 448, 330,
-            None, None, Some(instance.into()), None,
+            HWND::default(), HMENU::default(), instance, None,
         )
         .map_err(|e| e.to_string())?;
         let _ = ShowWindow(hwnd, SW_SHOW);
-        let _ = UpdateWindow(hwnd);
 
         // Load models off the UI thread.
         let hwnd_isize = hwnd.0 as isize;
@@ -334,7 +336,7 @@ pub fn run(lang: Lang) -> Result<(), String> {
                         format!("⚠️ مدل لود نشد: {e} — اینترنت رو چک کن و دوباره اجرا کن");
                 }
             }
-            let _ = PostMessageW(Some(HWND(hwnd_isize as *mut _)), WM_READY, WPARAM(0), LPARAM(0));
+            let _ = PostMessageW(HWND(hwnd_isize as *mut _), WM_READY, WPARAM(0), LPARAM(0));
         });
 
         let mut msg = MSG::default();
